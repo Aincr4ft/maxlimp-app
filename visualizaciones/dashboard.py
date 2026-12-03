@@ -676,7 +676,7 @@ class VentanaAdmin(ctk.CTk):
                            corner_radius=10, border_width=1, border_color=C_BORDER)
         acc.pack(fill="x", pady=(0, 8), ipady=6)
 
-        ctk.CTkLabel(acc, text="Cuentas de acceso al panel (admin / vendedor)",
+        ctk.CTkLabel(acc, text="Cuentas de acceso al panel (admin / vendedor / bodeguero)",
                      font=FONT_SMALL, text_color=C_MUTED).pack(side="left", padx=12)
         ctk.CTkButton(acc, text="➕ Nuevo", width=100, height=32, corner_radius=8,
                       fg_color=C_GREEN, hover_color="#0d9668", font=FONT_SMALL,
@@ -755,6 +755,8 @@ class VentanaAdmin(ctk.CTk):
         frame_rol = ctk.CTkFrame(v, fg_color="transparent")
         frame_rol.pack(anchor="w", padx=30, pady=(0, 8))
         ctk.CTkRadioButton(frame_rol, text="Vendedor", variable=rol_var, value="vendedor",
+                           font=FONT_SMALL).pack(side="left", padx=(0, 16))
+        ctk.CTkRadioButton(frame_rol, text="Bodeguero", variable=rol_var, value="bodeguero",
                            font=FONT_SMALL).pack(side="left", padx=(0, 16))
         ctk.CTkRadioButton(frame_rol, text="Admin", variable=rol_var, value="admin",
                            font=FONT_SMALL).pack(side="left")

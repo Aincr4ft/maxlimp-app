@@ -17,6 +17,7 @@ def _destruir(ventana):
     hace, Tcl los intenta ejecutar sobre una ventana ya destruida y escribe en
     la consola cosas como `invalid command name "...check_dpi_scaling"`.
     """
+    import tkinter
     try:
         if not ventana.winfo_exists():
             return
@@ -34,6 +35,10 @@ def _destruir(ventana):
         ventana.destroy()
     except Exception:
         pass
+    finally:
+        # Evita `image "pyimageN" doesn't exist`: la siguiente ventana debe
+        # crear sus imágenes (logo) en su propio intérprete Tcl.
+        tkinter._default_root = None
 
 
 def main():
@@ -60,6 +65,9 @@ def main():
         if rol == "admin":
             from visualizaciones.dashboard import VentanaAdmin
             ventana = VentanaAdmin()
+        elif rol == "bodeguero":
+            from visualizaciones.bodega_panel import VentanaBodeguero
+            ventana = VentanaBodeguero()
         else:
             from visualizaciones.pedidos_panel import VentanaVendedor
             ventana = VentanaVendedor()

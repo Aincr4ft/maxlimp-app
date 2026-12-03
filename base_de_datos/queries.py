@@ -118,7 +118,16 @@ def listar_usuarios() -> deque:
         )
 
 
+ROLES_VALIDOS = ("admin", "vendedor", "bodeguero")
+
+
+def _validar_rol(rol: str):
+    if rol not in ROLES_VALIDOS:
+        raise ValueError(f"Rol inválido: {rol}. Usa: {', '.join(ROLES_VALIDOS)}.")
+
+
 def crear_usuario(nombre: str, usuario: str, contrasena: str, rol: str = "vendedor"):
+    _validar_rol(rol)
     if not nombre.strip() or not usuario.strip() or not contrasena:
         raise ValueError("Todos los campos son obligatorios.")
     hash_pass = cifrar_contrasena(contrasena)
@@ -136,6 +145,7 @@ def crear_usuario(nombre: str, usuario: str, contrasena: str, rol: str = "vended
 
 
 def editar_usuario(usuario_id: int, nombre: str, usuario: str, rol: str, contrasena: str = None):
+    _validar_rol(rol)
     if not nombre.strip() or not usuario.strip():
         raise ValueError("Nombre y usuario son obligatorios.")
     try:
@@ -241,6 +251,17 @@ def actualizar_stock(producto_id: int, nuevo_stock: int):
     with _conexion() as (cursor, conn):
         cursor.execute("UPDATE productos SET stock=%s WHERE id=%s", (nuevo_stock, producto_id))
         if cursor.rowcount == 0 and not _existe(cursor, "productos", producto_id):
+            raise ValueError(f"No se encontró producto con ID {producto_id}.")
+        conn.commit()
+
+
+def sumar_stock(producto_id: int, cantidad: int):
+    """Reposición: SUMA `cantidad` al stock actual (a diferencia de actualizar_stock, que lo fija)."""
+    if cantidad <= 0:
+        raise ValueError("La cantidad a sumar debe ser mayor que 0.")
+    with _conexion() as (cursor, conn):
+        cursor.execute("UPDATE productos SET stock = stock + %s WHERE id=%s", (cantidad, producto_id))
+        if cursor.rowcount == 0:
             raise ValueError(f"No se encontró producto con ID {producto_id}.")
         conn.commit()
 

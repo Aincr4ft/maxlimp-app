@@ -7,7 +7,7 @@ class Sesion:
     def __init__(self, usuario_id: int, nombre: str, rol: str):
         self.usuario_id = usuario_id
         self.nombre = nombre
-        self.rol = rol  # 'admin' o 'vendedor'
+        self.rol = rol  # 'admin', 'vendedor' o 'bodeguero'
 
     @classmethod
     def crear(cls, usuario_id, nombre, rol):
@@ -20,6 +20,9 @@ class Sesion:
 
     def es_admin(self) -> bool:
         return self.rol == 'admin'
+
+    def es_bodeguero(self) -> bool:
+        return self.rol == 'bodeguero'
 
     @classmethod
     def cerrar(cls):
