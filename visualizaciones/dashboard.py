@@ -19,6 +19,23 @@ from visualizaciones.graficos import crear_grafico_ventas, crear_grafico_categor
 
 REFRESH_MS = 120_000
 
+
+def parse_entero(texto, campo: str = "El valor") -> int:
+    """Convierte texto a entero con un mensaje de error claro en español."""
+    try:
+        return int(str(texto).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"{campo} debe ser un número entero válido.")
+
+
+def parse_decimal(texto, campo: str = "El valor") -> float:
+    """Convierte texto a decimal (acepta coma o punto) con error en español."""
+    try:
+        return float(str(texto).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        raise ValueError(f"{campo} debe ser un número válido.")
+
+
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 LOGO_ICON_PATH = os.path.join(ASSETS_DIR, "logo_icon.png")
 
@@ -359,12 +376,14 @@ class VentanaAdmin(ctk.CTk):
 
         def guardar():
             try:
+                precio_txt = campos["Precio"].get().strip() or "0"
+                stock_txt = campos["Stock inicial"].get().strip() or "0"
                 datos = {
                     "nombre": campos["Nombre"].get(),
                     "categoria": campos["Categoría"].get(),
                     "descripcion": campos["Descripción"].get(),
-                    "precio": float(campos["Precio"].get() or 0),
-                    "stock": int(campos["Stock inicial"].get() or 0),
+                    "precio": parse_decimal(precio_txt, "El precio"),
+                    "stock": parse_entero(stock_txt, "El stock inicial"),
                     "imagen_url": campos["Imagen (URL)"].get(),
                 }
                 insertar_producto(datos)
@@ -390,7 +409,10 @@ class VentanaAdmin(ctk.CTk):
         lbl.pack()
         def guardar():
             try:
-                actualizar_precio(int(e_id.get()), float(e_precio.get()))
+                actualizar_precio(
+                    parse_entero(e_id.get(), "El ID del producto"),
+                    parse_decimal(e_precio.get(), "El precio"),
+                )
                 v.destroy(); self._cargar_productos()
             except Exception as e:
                 lbl.configure(text=f"Error: {e}")
@@ -414,7 +436,10 @@ class VentanaAdmin(ctk.CTk):
         lbl.pack()
         def guardar():
             try:
-                actualizar_stock(int(e_id.get()), int(e_stock.get()))
+                actualizar_stock(
+                    parse_entero(e_id.get(), "El ID del producto"),
+                    parse_entero(e_stock.get(), "El stock"),
+                )
                 v.destroy(); self._cargar_productos()
             except Exception as e:
                 lbl.configure(text=f"Error: {e}")
@@ -436,13 +461,13 @@ class VentanaAdmin(ctk.CTk):
         botones.pack(pady=8)
         def dar_baja():
             try:
-                eliminar_producto(int(e_id.get()))
+                eliminar_producto(parse_entero(e_id.get(), "El ID del producto"))
                 v.destroy(); self._cargar_productos(); self._actualizar_metricas()
             except Exception as e:
                 lbl.configure(text=f"Error: {e}")
         def reactivar():
             try:
-                reactivar_producto(int(e_id.get()))
+                reactivar_producto(parse_entero(e_id.get(), "El ID del producto"))
                 v.destroy(); self._cargar_productos(); self._actualizar_metricas()
             except Exception as e:
                 lbl.configure(text=f"Error: {e}")
@@ -578,7 +603,9 @@ class VentanaAdmin(ctk.CTk):
         lbl.pack(pady=4)
         def guardar():
             try:
-                cambiar_estado_pedido(int(e_id.get()), estado_var.get())
+                cambiar_estado_pedido(
+                    parse_entero(e_id.get(), "El número de pedido"), estado_var.get()
+                )
                 v.destroy(); self._cargar_pedidos(); self._actualizar_metricas(); self._cargar_productos()
             except Exception as e:
                 lbl.configure(text=f"Error: {e}")
@@ -796,7 +823,7 @@ class VentanaAdmin(ctk.CTk):
         lbl.pack()
         def abrir():
             try:
-                uid = int(e_id.get())
+                uid = parse_entero(e_id.get(), "El ID del usuario")
                 usuarios = listar_usuarios()
                 u = next((x for x in usuarios if x["id"] == uid), None)
                 if not u: lbl.configure(text=f"No existe usuario con ID {uid}."); return
@@ -807,7 +834,7 @@ class VentanaAdmin(ctk.CTk):
                     defaults={"Nombre completo": u["nombre"], "Nombre de usuario": u["usuario"], "Rol": u["rol"]},
                     on_guardar=on_guardar)
             except Exception as e:
-                lbl.configure(text=str(e))
+                lbl.configure(text=f"Error: {e}")
         ctk.CTkButton(v, text="Continuar", width=290, height=36, corner_radius=8,
                       fg_color=C_ACCENT, hover_color="#0d9668", font=FONT_BODY,
                       command=abrir).pack(pady=8)
@@ -823,7 +850,7 @@ class VentanaAdmin(ctk.CTk):
         lbl_err.pack(pady=4)
         def eliminar():
             try:
-                uid = int(e_id.get())
+                uid = parse_entero(e_id.get(), "El ID del usuario")
                 if uid == Sesion.obtener().usuario_id:
                     lbl_err.configure(text="No puedes eliminar tu propia cuenta."); return
                 eliminar_usuario(uid)

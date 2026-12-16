@@ -20,6 +20,7 @@ from visualizaciones.dashboard import (
     C_BG, C_SURFACE, C_CARD, C_BORDER, C_ACCENT, C_ACCENT2, C_GREEN, C_RED,
     C_ORANGE, C_TEXT, C_MUTED, C_ROW_ALT,
     FONT_TITLE, FONT_HEAD, FONT_BODY, FONT_SMALL, LOGO_ICON_PATH,
+    parse_entero, parse_decimal,
 )
 
 STOCK_BAJO = 5
@@ -240,7 +241,8 @@ class VentanaBodeguero(ctk.CTk):
 
         def guardar():
             try:
-                accion(p["id"], int(e.get().strip()))
+                cantidad = parse_entero(e.get(), "La cantidad")
+                accion(p["id"], cantidad)
                 v.destroy()
                 self._cargar_productos()
             except ValueError as err:
@@ -280,12 +282,14 @@ class VentanaBodeguero(ctk.CTk):
 
         def guardar():
             try:
+                precio_txt = campos["Precio"].get().strip() or "0"
+                stock_txt = campos["Stock inicial"].get().strip() or "0"
                 insertar_producto({
                     "nombre": campos["Nombre"].get(),
                     "categoria": campos["Categoría"].get(),
                     "descripcion": campos["Descripción"].get(),
-                    "precio": float(campos["Precio"].get() or 0),
-                    "stock": int(campos["Stock inicial"].get() or 0),
+                    "precio": parse_decimal(precio_txt, "El precio"),
+                    "stock": parse_entero(stock_txt, "El stock inicial"),
                     "imagen_url": "",
                 })
                 v.destroy()

@@ -378,7 +378,9 @@ def crear_pedido(cliente_id: int, items_carrito: dict) -> dict:
             items_ok = []
             detalles = []
 
-            for pid, item in items_carrito.items():
+            # Orden determinista de productos para evitar deadlocks entre pedidos
+            # concurrentes con los mismos productos en distinto orden.
+            for pid, item in sorted(items_carrito.items(), key=lambda kv: int(kv[0])):
                 cantidad = int(item["cantidad"])
                 if cantidad <= 0:
                     raise ValueError("La cantidad debe ser mayor a cero.")
@@ -441,7 +443,10 @@ def cambiar_estado_pedido(pedido_id: int, nuevo_estado: str) -> None:
         try:
             conn.start_transaction()
 
-            cursor.execute("SELECT estado FROM pedidos WHERE id=%s", (pedido_id,))
+            # Bloquea la fila del pedido: si dos administradores cancelan a la vez,
+            # el segundo debe esperar, ver el estado 'cancelado' y NO devolver el
+            # stock dos veces.
+            cursor.execute("SELECT estado FROM pedidos WHERE id=%s FOR UPDATE", (pedido_id,))
             fila = cursor.fetchone()
             if not fila:
                 raise ValueError(f"Pedido #{pedido_id} no encontrado.")

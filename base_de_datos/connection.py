@@ -1,9 +1,16 @@
 import os
 import sys
+import threading
 
 import mysql.connector
 from mysql.connector.pooling import MySQLConnectionPool
 from dotenv import load_dotenv
+
+# Tamaño del pool: cada conexión a Railway tarda ~1.3 s en abrirse, así que un
+# pool de 10 conexiones hacía esperar ~13 s al iniciar sesión. Con 3 conexiones
+# el arranque baja a ~4 s y las consultas simultáneas extra usan la conexión
+# directa de respaldo sin bloquear la interfaz.
+_POOL_SIZE = 3
 
 
 def _ruta_env() -> str:
@@ -25,6 +32,7 @@ def _ruta_env() -> str:
 load_dotenv(_ruta_env())
 
 _pool = None
+_pool_lock = threading.Lock()
 
 # Nombre de la base de datos que se crea automáticamente si no existe.
 # (No se puede crear desde una conexión ya apuntando a esa base, por eso
@@ -62,21 +70,24 @@ def _config_bd() -> dict:
 
 
 def obtener_pool():
-    """Crea el pool de conexiones una sola vez y lo reutiliza."""
+    """Crea el pool de conexiones una sola vez y lo reutiliza (thread-safe)."""
     global _pool
-    if _pool is None:
-        try:
-            _pool = MySQLConnectionPool(
-                pool_name="maxlimp_pool",
-                pool_size=10,
-                pool_reset_session=True,
-                autocommit=True,
-                connection_timeout=15,
-                **_config_bd(),
-            )
-        except Exception as e:
-            print(f"Aviso al inicializar pool de conexiones: {e}")
-            _pool = None
+    if _pool is not None:
+        return _pool
+    with _pool_lock:
+        if _pool is None:
+            try:
+                _pool = MySQLConnectionPool(
+                    pool_name="maxlimp_pool",
+                    pool_size=_POOL_SIZE,
+                    pool_reset_session=True,
+                    autocommit=True,
+                    connection_timeout=15,
+                    **_config_bd(),
+                )
+            except Exception as e:
+                print(f"Aviso al inicializar pool de conexiones: {e}")
+                _pool = None
     return _pool
 
 

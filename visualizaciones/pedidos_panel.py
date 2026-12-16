@@ -126,12 +126,18 @@ class VentanaVendedor(ctk.CTk):
         panel_pedido = ctk.CTkFrame(cuerpo, fg_color=C_CARD, corner_radius=14,
                                     border_width=1, border_color=C_BORDER)
         panel_pedido.grid(row=0, column=1, sticky="nsew")
+        # Grid con una fila flexible para el carrito: así los botones y el
+        # mensaje de estado (y el botón de ticket) siempre quedan visibles,
+        # aunque la ventana se abra en su tamaño mínimo.
+        panel_pedido.grid_columnconfigure(0, weight=1)
+        panel_pedido.grid_rowconfigure(6, weight=1)
 
         ctk.CTkLabel(panel_pedido, text="👤  Cliente",
-                     font=FONT_HEAD, text_color=C_TEXT).pack(pady=(14, 6), padx=14, anchor="w")
+                     font=FONT_HEAD, text_color=C_TEXT).grid(
+            row=0, column=0, sticky="w", padx=14, pady=(14, 6))
 
         cli_frame = ctk.CTkFrame(panel_pedido, fg_color="transparent")
-        cli_frame.pack(fill="x", padx=14)
+        cli_frame.grid(row=1, column=0, sticky="ew", padx=14)
         self.entry_tel = ctk.CTkEntry(cli_frame, placeholder_text="Teléfono (WhatsApp)...",
                                        height=32, corner_radius=8,
                                        fg_color=C_SURFACE, border_color=C_BORDER, font=FONT_SMALL)
@@ -142,26 +148,27 @@ class VentanaVendedor(ctk.CTk):
 
         self.lbl_cliente = ctk.CTkLabel(panel_pedido, text="Sin cliente seleccionado.",
                                         font=FONT_SMALL, text_color=C_MUTED, wraplength=260, justify="left")
-        self.lbl_cliente.pack(anchor="w", padx=14, pady=(6, 10))
+        self.lbl_cliente.grid(row=2, column=0, sticky="w", padx=14, pady=(6, 10))
 
         divider0 = ctk.CTkFrame(panel_pedido, fg_color=C_BORDER, height=1)
-        divider0.pack(fill="x", padx=14, pady=(0, 8))
+        divider0.grid(row=3, column=0, sticky="ew", padx=14, pady=(0, 8))
 
         ctk.CTkLabel(panel_pedido, text="🛒  Pedido",
-                     font=FONT_HEAD, text_color=C_TEXT).pack(padx=14, anchor="w")
+                     font=FONT_HEAD, text_color=C_TEXT).grid(
+            row=4, column=0, sticky="w", padx=14)
 
         self.lbl_cart_count = ctk.CTkLabel(panel_pedido, text="0 productos",
                                            font=FONT_SMALL, text_color=C_MUTED)
-        self.lbl_cart_count.pack(anchor="w", padx=14)
+        self.lbl_cart_count.grid(row=5, column=0, sticky="w", padx=14)
 
-        self.frame_carrito = ctk.CTkScrollableFrame(panel_pedido, height=260, fg_color="transparent")
-        self.frame_carrito.pack(fill="x", padx=10, pady=6)
+        self.frame_carrito = ctk.CTkScrollableFrame(panel_pedido, height=90, fg_color="transparent")
+        self.frame_carrito.grid(row=6, column=0, sticky="nsew", padx=10, pady=6)
 
         divider = ctk.CTkFrame(panel_pedido, fg_color=C_BORDER, height=1)
-        divider.pack(fill="x", padx=14, pady=4)
+        divider.grid(row=7, column=0, sticky="ew", padx=14, pady=4)
 
         total_frame = ctk.CTkFrame(panel_pedido, fg_color="transparent")
-        total_frame.pack(fill="x", padx=14, pady=4)
+        total_frame.grid(row=8, column=0, sticky="ew", padx=14, pady=4)
         ctk.CTkLabel(total_frame, text="Total:", font=FONT_BODY, text_color=C_MUTED).pack(side="left")
         self.lbl_total = ctk.CTkLabel(total_frame, text="$0.00",
                                       font=("Trebuchet MS", 18, "bold"), text_color=C_GREEN)
@@ -171,14 +178,15 @@ class VentanaVendedor(ctk.CTk):
                                            fg_color=C_GREEN, hover_color="#0d9668",
                                            font=("Trebuchet MS", 13, "bold"), corner_radius=10,
                                            command=self._confirmar_pedido)
-        self.btn_confirmar.pack(fill="x", padx=14, pady=(6, 4))
+        self.btn_confirmar.grid(row=9, column=0, sticky="ew", padx=14, pady=(6, 4))
         ctk.CTkButton(panel_pedido, text="Vaciar pedido", height=30,
                       fg_color="transparent", hover_color=C_BORDER, text_color=C_MUTED,
                       font=FONT_SMALL, corner_radius=8,
-                      command=self._vaciar_carrito).pack(fill="x", padx=14, pady=(0, 8))
+                      command=self._vaciar_carrito).grid(
+            row=10, column=0, sticky="ew", padx=14, pady=(0, 8))
 
         self.lbl_msg = ctk.CTkLabel(panel_pedido, text="", font=FONT_SMALL, text_color=C_MUTED, wraplength=260)
-        self.lbl_msg.pack(padx=14, pady=(0, 6))
+        self.lbl_msg.grid(row=11, column=0, padx=14, pady=(0, 6))
 
         self.ultimo_pedido_id = None
         self.btn_ticket = ctk.CTkButton(panel_pedido, text="🧾 Ver / Imprimir Ticket", height=32,
@@ -399,7 +407,7 @@ class VentanaVendedor(ctk.CTk):
         self._cargar_catalogo()
         self.lbl_msg.configure(
             text=f"✅ Pedido #{self.ultimo_pedido_id} OK: {n} producto(s) — ${total:,.2f}", text_color=C_GREEN)
-        self.btn_ticket.pack(fill="x", padx=14, pady=(0, 10))
+        self.btn_ticket.grid(row=12, column=0, sticky="ew", padx=14, pady=(0, 10))
 
     def _abrir_ticket_reciente(self):
         if self.ultimo_pedido_id:

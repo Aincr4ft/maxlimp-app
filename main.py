@@ -180,6 +180,13 @@ def main():
         _destruir(ventana)
 
         if not cerrar_sesion:
+            # El usuario cerró la ventana del panel con la X: se sale del
+            # programa y se limpia la sesión en memoria por higiene.
+            try:
+                from sesion import Sesion
+                Sesion.cerrar()
+            except Exception:
+                pass
             break  # el usuario cerró la ventana del panel
 
 
