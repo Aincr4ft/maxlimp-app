@@ -84,13 +84,15 @@ def _destruir(ventana):
     hace, Tcl los intenta ejecutar sobre una ventana ya destruida y escribe en
     la consola cosas como `invalid command name "...check_dpi_scaling"`.
 
-    No se toca `tkinter._default_root`: `Tk.destroy()` ya deja ese global
-    limpio cuando corresponde, y forzarlo a None mientras otra ventana sigue
-    viva rompe la creación de fuentes de CustomTkinter ("Too early to use
-    font: no default root window"). El problema de `pyimageN` era otro:
-    reutilizar imágenes entre intérpretes Tcl distintos, y cada panel crea su
-    propio `CTkImage`.
+    La cancelación se hace directo con Tcl (`after cancel`) y NO con
+    `Misc.after_cancel()` de Python 3.14: ese método borra el comando Tcl del
+    callback, y si el callback pertenece a un widget hijo (p. ej. la animación
+    de clic de un `CTkButton`) el `destroy()` del hijo falla con "can't delete
+    Tcl command". Entonces `Tk.destroy()` no termina, `tkinter._default_root`
+    queda apuntando a la ventana vieja y la siguiente ventana falla con
+    `image "pyimageN" doesn't exist`.
     """
+    import tkinter
     try:
         if not ventana.winfo_exists():
             return
@@ -100,14 +102,26 @@ def _destruir(ventana):
                 pendientes = ventana.tk.splitlist(pendientes)
             for after_id in pendientes:
                 try:
-                    ventana.after_cancel(after_id)
+                    ventana.tk.call("after", "cancel", after_id)
                 except Exception:
                     pass
         except Exception:
             pass
-        ventana.destroy()
+        try:
+            ventana.destroy()
+        except Exception:
+            _registrar_error("Error al cerrar una ventana de la aplicación")
+            raise
     except Exception:
         pass
+    finally:
+        try:
+            # Tk.destroy() limpia el global; si el cierre falló a medias no
+            # debe quedar apuntando a una ventana muerta.
+            if tkinter._default_root is ventana and not ventana.winfo_exists():
+                tkinter._default_root = None
+        except Exception:
+            pass
 
 
 def main():
