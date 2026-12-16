@@ -15,6 +15,7 @@ from sesion import Sesion
 from base_de_datos.queries import (
     listar_productos, insertar_producto, actualizar_stock, sumar_stock,
 )
+from visualizaciones._ui import ui_alive, ui_call
 from visualizaciones.dashboard import (
     C_BG, C_SURFACE, C_CARD, C_BORDER, C_ACCENT, C_ACCENT2, C_GREEN, C_RED,
     C_ORANGE, C_TEXT, C_MUTED, C_ROW_ALT,
@@ -131,10 +132,10 @@ class VentanaBodeguero(ctk.CTk):
     def _cargar_bg(self, filtro):
         try:
             productos = list(listar_productos(filtro=filtro, solo_activos=True))
-            self.after(0, lambda: self._render(productos))
+            ui_call(self, self._render, productos)
         except Exception as e:
-            msg = f"❌ Error al cargar productos: {e}"
-            self.after(0, lambda: self.lbl_estado.configure(text=msg, text_color=C_RED))
+            ui_call(self, self.lbl_estado.configure,
+                    text=f"❌ Error al cargar productos: {e}", text_color=C_RED)
 
     def _refresh_periodico(self):
         if self.winfo_exists():
@@ -142,6 +143,8 @@ class VentanaBodeguero(ctk.CTk):
             self.after(REFRESH_MS, self._refresh_periodico)
 
     def _render(self, productos):
+        if not ui_alive(self.tabla):
+            return
         self.lbl_estado.configure(text="", text_color=C_MUTED)
         self._encabezado()
         self._filas = {}

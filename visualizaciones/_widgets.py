@@ -7,6 +7,7 @@ así como la opción de previsualizar y exportar un ticket de compra.
 from tkinter import filedialog
 import customtkinter as ctk
 from base_de_datos.queries import obtener_detalle_pedido
+from visualizaciones._ui import asegurar_root, ui_alive
 
 
 def generar_texto_ticket(detalle: dict) -> str:
@@ -48,6 +49,9 @@ def generar_texto_ticket(detalle: dict) -> str:
 
 def abrir_ventana_ticket(parent, detalle: dict) -> None:
     """Abre ventana con vista previa del ticket monospaciado y opciones de guardado/copiado."""
+    if not ui_alive(parent):
+        return
+    asegurar_root(parent)
     t_win = ctk.CTkToplevel(parent)
     t_win.title(f"Ticket - Pedido #{detalle['id']}")
     t_win.geometry("450x520")
@@ -103,6 +107,12 @@ def abrir_ventana_ticket(parent, detalle: dict) -> None:
 
 def mostrar_detalle_pedido(parent, pedido_id: int) -> None:
     """Abre un CTkToplevel con el detalle del pedido. Si no existe, muestra error."""
+    # Si la ventana que pidió el detalle ya se cerró, no hay nada que mostrar.
+    if not ui_alive(parent):
+        return
+    # Defensa extra: asegurar que exista un root por defecto antes de crear
+    # widgets de CustomTkinter (CTkScrollableFrame crea un CTkLabel con fuente).
+    asegurar_root(parent)
     try:
         detalle = obtener_detalle_pedido(pedido_id)
     except Exception as e:

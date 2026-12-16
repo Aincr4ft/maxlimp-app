@@ -1,13 +1,14 @@
+import copy
 import os
 import threading
 import customtkinter as ctk
 from PIL import Image
-from collections import deque
 from sesion import Sesion
 from base_de_datos.queries import (
     listar_productos, crear_pedido, listar_pedidos,
     buscar_cliente_por_telefono, crear_o_actualizar_cliente,
 )
+from visualizaciones._ui import ui_alive, ui_call
 from visualizaciones._widgets import mostrar_detalle_pedido
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
@@ -47,6 +48,7 @@ class VentanaVendedor(ctk.CTk):
         self.cerrar_sesion = False
         self.carrito: dict = {}
         self.cliente_actual: dict = None
+        self._procesando = False
         self._construir_interfaz()
         self._cargar_catalogo()
 
@@ -165,10 +167,11 @@ class VentanaVendedor(ctk.CTk):
                                       font=("Trebuchet MS", 18, "bold"), text_color=C_GREEN)
         self.lbl_total.pack(side="right")
 
-        ctk.CTkButton(panel_pedido, text="✅  Registrar Pedido", height=42,
-                      fg_color=C_GREEN, hover_color="#0d9668",
-                      font=("Trebuchet MS", 13, "bold"), corner_radius=10,
-                      command=self._confirmar_pedido).pack(fill="x", padx=14, pady=(6, 4))
+        self.btn_confirmar = ctk.CTkButton(panel_pedido, text="✅  Registrar Pedido", height=42,
+                                           fg_color=C_GREEN, hover_color="#0d9668",
+                                           font=("Trebuchet MS", 13, "bold"), corner_radius=10,
+                                           command=self._confirmar_pedido)
+        self.btn_confirmar.pack(fill="x", padx=14, pady=(6, 4))
         ctk.CTkButton(panel_pedido, text="Vaciar pedido", height=30,
                       fg_color="transparent", hover_color=C_BORDER, text_color=C_MUTED,
                       font=FONT_SMALL, corner_radius=8,
@@ -254,12 +257,14 @@ class VentanaVendedor(ctk.CTk):
         try:
             productos = listar_productos(filtro=filtro, solo_activos=True)
         except Exception as e:
-            self.after(0, lambda: self.lbl_cargando.configure(
-                text=f"❌ No se pudo cargar el catálogo: {e}", text_color=C_RED))
+            ui_call(self, self.lbl_cargando.configure,
+                    text=f"❌ No se pudo cargar el catálogo: {e}", text_color=C_RED)
             return
-        self.after(0, lambda: self._renderizar_catalogo(productos))
+        ui_call(self, self._renderizar_catalogo, productos)
 
     def _renderizar_catalogo(self, productos):
+        if not ui_alive(self.frame_catalogo):
+            return
         self.lbl_cargando.configure(text="", text_color=C_MUTED)
         # En customtkinter 5.2 el propio CTkScrollableFrame ES el frame interno
         # (no existe ._scrollable_frame): se limpia completo y se repinta el encabezado.
@@ -348,29 +353,44 @@ class VentanaVendedor(ctk.CTk):
         self.lbl_msg.configure(text="Pedido vaciado.", text_color=C_MUTED)
 
     def _confirmar_pedido(self):
+        if self._procesando:
+            return
         if not self.cliente_actual:
             self.lbl_msg.configure(text="⚠ Busca o registra un cliente primero.", text_color=C_RED)
             return
         if not self.carrito:
             self.lbl_msg.configure(text="El pedido está vacío.", text_color=C_RED)
             return
+        self._procesando = True
+        self.btn_confirmar.configure(state="disabled", text="⏳ Procesando...")
         self.lbl_msg.configure(text="⏳ Procesando...", text_color=C_MUTED)
         threading.Thread(target=self._confirmar_pedido_bg, daemon=True).start()
 
     def _confirmar_pedido_bg(self):
         try:
-            # Copia del carrito: la UI puede seguir modificándolo mientras se
-            # procesa el pedido (antes podía lanzar "dictionary changed size").
-            carrito = dict(self.carrito)
+            # Copia profunda: la UI puede seguir modificando el carrito mientras
+            # se procesa el pedido.
+            carrito = copy.deepcopy(self.carrito)
             cliente_id = self.cliente_actual["id"]
             resultado = crear_pedido(cliente_id, carrito)
-            self.after(0, lambda: self._pedido_exitoso(resultado))
+            ui_call(self, self._pedido_exitoso, resultado)
         except (ValueError, ConnectionError) as e:
-            self.after(0, lambda: self.lbl_msg.configure(text=f"⚠ {e}", text_color=C_RED))
+            ui_call(self, self._pedido_error, f"⚠ {e}")
         except Exception as e:
-            self.after(0, lambda: self.lbl_msg.configure(text=f"Error: {e}", text_color=C_RED))
+            ui_call(self, self._pedido_error, f"Error: {e}")
+
+    def _pedido_error(self, mensaje):
+        self._procesando = False
+        if not ui_alive(self):
+            return
+        self.btn_confirmar.configure(state="normal", text="✅  Registrar Pedido")
+        self.lbl_msg.configure(text=mensaje, text_color=C_RED)
 
     def _pedido_exitoso(self, resultado):
+        self._procesando = False
+        if not ui_alive(self):
+            return
+        self.btn_confirmar.configure(state="normal", text="✅  Registrar Pedido")
         n = len(resultado["items_ok"])
         total = resultado["total"]
         self.ultimo_pedido_id = resultado["pedido_id"]
@@ -440,6 +460,8 @@ class VentanaVendedor(ctk.CTk):
                     row=0, column=col_i, padx=5, pady=7)
 
         def _render(pedidos):
+            if not ui_alive(v) or not ui_alive(frame_scroll):
+                return
             lbl_carg.configure(text="")
             _enc()
             if not pedidos:
@@ -472,9 +494,9 @@ class VentanaVendedor(ctk.CTk):
                 try:
                     pedidos = listar_pedidos(filtro_cliente=filtro_cli, fecha_desde=desde, fecha_hasta=hasta)
                 except Exception as e:
-                    v.after(0, lambda: lbl_carg.configure(text=f"❌ {e}", text_color=C_RED))
+                    ui_call(v, lbl_carg.configure, text=f"❌ {e}", text_color=C_RED)
                     return
-                v.after(0, lambda: _render(pedidos))
+                ui_call(v, _render, pedidos)
             threading.Thread(target=_bg, daemon=True).start()
 
         _cargar()

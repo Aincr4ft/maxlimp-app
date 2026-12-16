@@ -7,6 +7,7 @@ from PIL import Image
 from sesion import Sesion
 from base_de_datos.connection import inicializar_bd
 from base_de_datos.queries import autenticar_usuario
+from visualizaciones._ui import ui_call
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("green")
@@ -86,10 +87,8 @@ class LoginApp(ctk.CTk):
         except Exception as e:
             ok = False
             error = str(e)
-        try:
-            self.after(0, lambda: self._bd_resultado(ok, error))
-        except Exception:
-            pass  # la ventana ya se cerró
+        # Si la ventana ya se cerró, ui_call no hace nada.
+        ui_call(self, self._bd_resultado, ok, error)
 
     def _bd_resultado(self, ok: bool, error: str = None):
         self._db_listo = True

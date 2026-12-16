@@ -13,6 +13,7 @@ from base_de_datos.queries import (
     listar_usuarios, crear_usuario, editar_usuario, eliminar_usuario,
     resumen_negocio, estadisticas_ventas_7_dias, estadisticas_por_categoria,
 )
+from visualizaciones._ui import ui_alive, ui_call
 from visualizaciones._widgets import mostrar_detalle_pedido
 from visualizaciones.graficos import crear_grafico_ventas, crear_grafico_categorias
 
@@ -189,9 +190,9 @@ class VentanaAdmin(ctk.CTk):
                 ventas7 = estadisticas_ventas_7_dias()
                 cats = estadisticas_por_categoria()
             except Exception as e:
-                self.after(0, lambda: _error(e))
+                ui_call(self, _error, e)
                 return
-            self.after(0, lambda: _dibujar(ventas7, cats))
+            ui_call(self, _dibujar, ventas7, cats)
 
         def _error(e):
             if card1.winfo_exists():
@@ -306,13 +307,14 @@ class VentanaAdmin(ctk.CTk):
     def _cargar_productos_bg(self, filtro):
         try:
             productos = listar_productos(filtro=filtro, solo_activos=False)
-            self.after(0, lambda: self._render_productos(productos))
+            ui_call(self, self._render_productos, productos)
         except Exception as e:
-            self.after(0, lambda: self.prod_lbl_cargando.configure(
-                text=f"❌ Error al cargar productos: {e}", text_color=C_RED
-            ))
+            ui_call(self, self.prod_lbl_cargando.configure,
+                    text=f"❌ Error al cargar productos: {e}", text_color=C_RED)
 
     def _render_productos(self, productos):
+        if not ui_alive(self.frame_prod_tabla):
+            return
         self.prod_lbl_cargando.configure(text="", text_color=C_MUTED)
         self._render_prod_encabezado()
         if not productos:
@@ -523,13 +525,14 @@ class VentanaAdmin(ctk.CTk):
     def _cargar_pedidos_bg(self, filtro, estado):
         try:
             pedidos = listar_pedidos(filtro_cliente=filtro, estado=estado)
-            self.after(0, lambda: self._render_pedidos(pedidos))
+            ui_call(self, self._render_pedidos, pedidos)
         except Exception as e:
-            self.after(0, lambda: self.ped_lbl_cargando.configure(
-                text=f"❌ Error al cargar pedidos: {e}", text_color=C_RED
-            ))
+            ui_call(self, self.ped_lbl_cargando.configure,
+                    text=f"❌ Error al cargar pedidos: {e}", text_color=C_RED)
 
     def _render_pedidos(self, pedidos):
+        if not ui_alive(self.frame_ped_tabla):
+            return
         self.ped_lbl_cargando.configure(text="", text_color=C_MUTED)
         self._render_ped_encabezado()
         if not pedidos:
@@ -643,16 +646,20 @@ class VentanaAdmin(ctk.CTk):
         try:
             clientes = listar_clientes(filtro=filtro)
         except Exception as e:
-            self.after(0, lambda: self._error_clientes(e))
+            ui_call(self, self._error_clientes, e)
             return
-        self.after(0, lambda: self._render_clientes(clientes))
+        ui_call(self, self._render_clientes, clientes)
 
     def _error_clientes(self, e):
+        if not ui_alive(self):
+            return
         self.cli_lbl_estado.configure(
             text=f"❌ No se pudieron cargar los clientes: {e}", text_color=C_RED)
         self._render_cli_encabezado()
 
     def _render_clientes(self, clientes):
+        if not ui_alive(self.frame_cli_tabla):
+            return
         self.cli_lbl_estado.configure(text="")
         self._render_cli_encabezado()
         if not clientes:
@@ -836,16 +843,20 @@ class VentanaAdmin(ctk.CTk):
         try:
             resumen = resumen_negocio()
         except Exception as e:
-            self.after(0, lambda: self._metricas_error(e))
+            ui_call(self, self._metricas_error, e)
             return
-        self.after(0, lambda: self._pintar_metricas(resumen))
+        ui_call(self, self._pintar_metricas, resumen)
 
     def _metricas_error(self, e):
+        print(f"No se pudieron actualizar las métricas: {e}")
+        if not ui_alive(self):
+            return
         for lbl in self.metricas_labels.values():
             lbl.configure(text="—")
-        print(f"No se pudieron actualizar las métricas: {e}")
 
     def _pintar_metricas(self, r):
+        if not ui_alive(self):
+            return
         self.metricas_labels["Ingresos"].configure(text=f"${r['ingresos']:,.2f}")
         self.metricas_labels["Pedidos"].configure(text=str(r["total_pedidos"]))
         self.metricas_labels["Productos"].configure(text=str(r["productos"]))
@@ -891,13 +902,11 @@ class VentanaAdmin(ctk.CTk):
                             p["stock"],
                             "Sí" if p["activo"] else "No",
                         ])
-                self.after(0, lambda: messagebox.showinfo(
-                    "Exportación Exitosa", f"Se exportaron {len(productos)} productos a:\n{ruta}"
-                ))
+                ui_call(self, messagebox.showinfo,
+                        "Exportación Exitosa", f"Se exportaron {len(productos)} productos a:\n{ruta}")
             except Exception as e:
-                self.after(0, lambda: messagebox.showerror(
-                    "Error de Exportación", f"No se pudo exportar el catálogo: {e}"
-                ))
+                ui_call(self, messagebox.showerror,
+                        "Error de Exportación", f"No se pudo exportar el catálogo: {e}")
 
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -932,13 +941,11 @@ class VentanaAdmin(ctk.CTk):
                             h["fecha"],
                             h.get("items", 0),
                         ])
-                self.after(0, lambda: messagebox.showinfo(
-                    "Exportación Exitosa", f"Se exportaron {len(pedidos)} pedidos a:\n{ruta}"
-                ))
+                ui_call(self, messagebox.showinfo,
+                        "Exportación Exitosa", f"Se exportaron {len(pedidos)} pedidos a:\n{ruta}")
             except Exception as e:
-                self.after(0, lambda: messagebox.showerror(
-                    "Error de Exportación", f"No se pudo exportar los pedidos: {e}"
-                ))
+                ui_call(self, messagebox.showerror,
+                        "Error de Exportación", f"No se pudo exportar los pedidos: {e}")
 
         threading.Thread(target=_bg, daemon=True).start()
 
