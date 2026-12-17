@@ -1,0 +1,63 @@
+name: Build MAX LIMP for Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-windows.yml'
+      - '**.py'
+      - 'requisitos.txt'
+      - 'assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requisitos.txt
+          pip install pyinstaller
+
+      - name: Build executable
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name MAX-LIMP --collect-all customtkinter --collect-all matplotlib --collect-all PIL --add-data "assets;assets" main.py
+          Copy-Item .env.example dist/.env.example
+          @'
+          MAX LIMP - Instalación en Windows 10/11
+
+          1. Extrae este ZIP en una carpeta, por ejemplo C:\MAX-LIMP.
+          2. Copia .env.example y renombra la copia a .env.
+          3. Abre .env con el Bloc de notas y completa los datos de conexión MySQL/Railway.
+          4. Ejecuta MAX-LIMP.exe.
+
+          IMPORTANTE:
+          - Se requiere conexión a Internet para acceder a la base MySQL.
+          - No compartas el archivo .env: contiene credenciales privadas.
+          - No uses cuentas de demostración en producción. Cambia las contraseñas desde el panel.
+          - El ejecutable se construye para Windows 10/11 de 64 bits.
+          '@ | Set-Content dist/LEEME.txt -Encoding UTF8
+
+      - name: Package installer files
+        run: Compress-Archive -Path dist/* -DestinationPath MAX-LIMP-Windows-x64.zip -Force
+
+      - name: Upload installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAX-LIMP-Windows-x64
+          path: MAX-LIMP-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
