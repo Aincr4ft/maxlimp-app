@@ -474,6 +474,47 @@ def cambiar_estado_pedido(pedido_id: int, nuevo_estado: str) -> None:
             raise
 
 
+def eliminar_pedido(pedido_id: int) -> None:
+    """
+    Elimina definitivamente un pedido CANCELADO y todo su detalle.
+
+    Reglas:
+      - Solo se permite si el pedido está en estado 'cancelado'. Así se evita
+        borrar ventas válidas y perder historial por accidente.
+      - El stock ya se devolvió cuando el pedido pasó a 'cancelado' (ver
+        cambiar_estado_pedido), por lo que aquí NO se toca el inventario.
+      - Se bloquea la fila con FOR UPDATE para que otro admin no pueda cambiar
+        el estado mientras se elimina.
+      - `detalle_pedido` tiene FK a `pedidos` sin ON DELETE CASCADE, así que
+        primero se borran los ítems dentro de la misma transacción.
+    """
+    with _conexion() as (cursor, conn):
+        try:
+            conn.start_transaction()
+
+            cursor.execute(
+                "SELECT estado FROM pedidos WHERE id=%s FOR UPDATE", (pedido_id,)
+            )
+            fila = cursor.fetchone()
+            if not fila:
+                raise ValueError(f"Pedido #{pedido_id} no encontrado.")
+            if fila[0] != "cancelado":
+                raise ValueError(
+                    f"Solo se puede eliminar un pedido cancelado. "
+                    f"El pedido #{pedido_id} está en estado '{fila[0]}'."
+                )
+
+            cursor.execute("DELETE FROM detalle_pedido WHERE pedido_id=%s", (pedido_id,))
+            cursor.execute("DELETE FROM pedidos WHERE id=%s", (pedido_id,))
+            conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise
+
+
 def listar_pedidos(
     filtro_cliente: str = None,
     filtro_producto: str = None,

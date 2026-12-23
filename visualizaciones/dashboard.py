@@ -8,7 +8,7 @@ from sesion import Sesion
 from base_de_datos.queries import (
     listar_productos, insertar_producto, actualizar_precio, actualizar_stock,
     eliminar_producto, reactivar_producto,
-    listar_pedidos, cambiar_estado_pedido,
+    listar_pedidos, eliminar_pedido, cambiar_estado_pedido,
     listar_clientes,
     listar_usuarios, crear_usuario, editar_usuario, eliminar_usuario,
     resumen_negocio, estadisticas_ventas_7_dias, estadisticas_por_categoria,
@@ -74,6 +74,7 @@ class VentanaAdmin(ctk.CTk):
         self.configure(fg_color=C_BG)
         # main.py lee este atributo para saber si debe volver al login o salir.
         self.cerrar_sesion = False
+        self._eliminando_pedido = False
         self._construir_interfaz()
         self._actualizar_metricas()
         self._cargar_productos()
@@ -519,7 +520,7 @@ class VentanaAdmin(ctk.CTk):
         self.frame_ped_tabla.pack(fill="both", expand=True, pady=(4, 0))
 
         self.cols_ped = {"#Pedido": 60, "Cliente": 180, "Teléfono": 110, "Total": 80,
-                         "Estado": 90, "Fecha": 150, "": 70}
+                         "Estado": 90, "Fecha": 150, "": 70, "Eliminar": 95}
         self._render_ped_encabezado()
 
     def _render_ped_encabezado(self):
@@ -585,6 +586,54 @@ class VentanaAdmin(ctk.CTk):
                           fg_color=C_ACCENT, hover_color="#0d9668", corner_radius=6, font=FONT_SMALL,
                           command=lambda p=pid: mostrar_detalle_pedido(self, p)
                           ).grid(row=fila, column=6, padx=5, pady=3)
+            # Solo los pedidos cancelados se pueden eliminar definitivamente.
+            if h["estado"] == "cancelado":
+                ctk.CTkButton(self.frame_ped_tabla, text="Eliminar",
+                              width=self.cols_ped["Eliminar"], height=26,
+                              fg_color=C_RED, hover_color="#b91c1c", corner_radius=6,
+                              font=FONT_SMALL,
+                              command=lambda p=pid: self._confirmar_eliminar_pedido(p)
+                              ).grid(row=fila, column=7, padx=5, pady=3)
+
+    def _confirmar_eliminar_pedido(self, pedido_id: int):
+        if self._eliminando_pedido:
+            return
+        confirmar = messagebox.askyesno(
+            "Eliminar pedido",
+            f"¿Eliminar definitivamente el pedido #{pedido_id}?\n\n"
+            "Solo se pueden eliminar pedidos CANCELADOS.\n"
+            "Esta acción no se puede deshacer.",
+            parent=self,
+        )
+        if not confirmar:
+            return
+        self._eliminando_pedido = True
+        self.ped_lbl_cargando.configure(
+            text=f"⏳ Eliminando pedido #{pedido_id}...", text_color=C_MUTED)
+
+        def _bg():
+            try:
+                eliminar_pedido(pedido_id)
+                ui_call(self, self._pedido_eliminado, pedido_id)
+            except Exception as e:
+                ui_call(self, self._error_eliminar_pedido, e)
+
+        threading.Thread(target=_bg, daemon=True).start()
+
+    def _pedido_eliminado(self, pedido_id: int):
+        self._eliminando_pedido = False
+        if not ui_alive(self):
+            return
+        # Conserva el filtro/búsqueda activos (p. ej. estado = cancelado).
+        self._buscar_pedidos()
+        self._actualizar_metricas()
+
+    def _error_eliminar_pedido(self, e):
+        self._eliminando_pedido = False
+        if not ui_alive(self):
+            return
+        self.ped_lbl_cargando.configure(text=f"❌ {e}", text_color=C_RED)
+        messagebox.showerror("No se pudo eliminar el pedido", str(e), parent=self)
 
     def _cambiar_estado_ui(self):
         v = self._popup("🔄  Cambiar Estado de Pedido", 380, 300)
