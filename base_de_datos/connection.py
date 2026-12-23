@@ -12,6 +12,13 @@ from dotenv import load_dotenv
 # directa de respaldo sin bloquear la interfaz.
 _POOL_SIZE = 3
 
+# Zona horaria de Ecuador (UTC-5 todo el año). El servidor MySQL de Railway usa
+# UTC por defecto; si la sesión no fija la zona, `creado_en` (TIMESTAMP) se lee
+# y se compara con 5 horas de más (un pedido de las 20:00 puede aparecer como
+# del día siguiente). Se aplica a todas las conexiones (pool y respaldo) desde
+# _config_bd(); el instante guardado en la base sigue siendo el mismo.
+_ZONA_HORARIA = "-05:00"
+
 
 def _ruta_env() -> str:
     """
@@ -66,6 +73,7 @@ def _config_bd() -> dict:
         "user": os.getenv("DB_USER").strip(),
         "password": os.getenv("DB_PASSWORD"),
         "database": os.getenv("DB_NAME").strip(),
+        "time_zone": _ZONA_HORARIA,
     }
 
 
